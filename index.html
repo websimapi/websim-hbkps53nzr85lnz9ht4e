@@ -170,148 +170,119 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script>
-    let ws;
-    const voicePresets = [
-      'tom', 'emma', 'serena', 'bryan', 'rachel', 'josh',
-      'howard', 'sarah', 'michael', 'lauren'
-    ];
-
-    // Initialize websocket connection
-    function initWebSocket() {
-      ws = new WebSocket('ws://localhost:3000');
-      
-      ws.onopen = () => {
-        console.log('Connected to TTS server');
-        showStatus('Connected to TTS server', 'success');
-      };
-
-      ws.onclose = () => {
-        console.log('Disconnected from TTS server');
-        showStatus('Disconnected from TTS server - attempting to reconnect...', 'warning');
-        setTimeout(initWebSocket, 5000);
-      };
-
-      ws.onmessage = (event) => {
-        const data = JSON.parse(event.data);
-        handleServerMessage(data);
-      };
+  <script>let ws;
+const voicePresets = ['tom', 'emma', 'serena', 'bryan', 'rachel', 'josh', 'howard', 'sarah', 'michael', 'lauren'];
+function initWebSocket() {
+  ws = new WebSocket('ws://localhost:3000');
+  ws.onopen = () => {
+    console.log('Connected to TTS server');
+    showStatus('Connected to TTS server', 'success');
+  };
+  ws.onclose = () => {
+    console.log('Disconnected from TTS server');
+    showStatus('Disconnected from TTS server - attempting to reconnect...', 'warning');
+    setTimeout(initWebSocket, 5000);
+  };
+  ws.onmessage = event => {
+    const data = JSON.parse(event.data);
+    handleServerMessage(data);
+  };
+}
+function initUI() {
+  const presetContainer = document.getElementById('voicePresets');
+  voicePresets.forEach(voice => {
+    const div = document.createElement('div');
+    div.className = 'voice-preset';
+    div.textContent = voice;
+    div.onclick = () => selectVoice(voice);
+    presetContainer.appendChild(div);
+  });
+  ['samplingSteps', 'temperature', 'lengthPenalty'].forEach(id => {
+    const input = document.getElementById(id);
+    const value = document.getElementById(id + 'Value');
+    input.oninput = () => value.textContent = input.value;
+  });
+}
+let selectedVoice = null;
+function selectVoice(voice) {
+  document.querySelectorAll('.voice-preset').forEach(el => {
+    el.classList.remove('selected');
+    if (el.textContent === voice) {
+      el.classList.add('selected');
     }
-
-    // Initialize UI elements
-    function initUI() {
-      const presetContainer = document.getElementById('voicePresets');
-      voicePresets.forEach(voice => {
-        const div = document.createElement('div');
-        div.className = 'voice-preset';
-        div.textContent = voice;
-        div.onclick = () => selectVoice(voice);
-        presetContainer.appendChild(div);
-      });
-
-      // Initialize range input handlers
-      ['samplingSteps', 'temperature', 'lengthPenalty'].forEach(id => {
-        const input = document.getElementById(id);
-        const value = document.getElementById(id + 'Value');
-        input.oninput = () => value.textContent = input.value;
-      });
-    }
-
-    let selectedVoice = null;
-    function selectVoice(voice) {
-      document.querySelectorAll('.voice-preset').forEach(el => {
-        el.classList.remove('selected');
-        if(el.textContent === voice) {
-          el.classList.add('selected');
-        }
-      });
-      selectedVoice = voice;
-    }
-
-    function generateSpeech() {
-      if(!selectedVoice) {
-        showStatus('Please select a voice preset', 'error');
-        return;
-      }
-
-      const text = document.getElementById('inputText').value;
-      if(!text) {
-        showStatus('Please enter some text', 'error');
-        return;
-      }
-
-      const settings = {
-        text,
-        voice: selectedVoice,
-        samplingSteps: parseInt(document.getElementById('samplingSteps').value),
-        temperature: parseFloat(document.getElementById('temperature').value),
-        lengthPenalty: parseFloat(document.getElementById('lengthPenalty').value)
-      };
-
-      ws.send(JSON.stringify({
-        type: 'generate',
-        settings
-      }));
-
-      showStatus('Generating speech...', 'warning');
-    }
-
-    function handleServerMessage(data) {
-      switch(data.type) {
-        case 'progress':
-          showStatus(`Generation progress: ${data.progress}%`, 'warning');
-          break;
-        case 'complete':
-          addAudioOutput(data.audioUrl);
-          addToHistory(data);
-          showStatus('Generation complete!', 'success');
-          break;
-        case 'error':
-          showStatus('Error: ' + data.message, 'error');
-          break;
-      }
-    }
-
-    function addAudioOutput(audioUrl) {
-      const outputArea = document.getElementById('outputArea');
-      const audioEl = document.createElement('audio');
-      audioEl.controls = true;
-      audioEl.src = audioUrl;
-      
-      const container = document.createElement('div');
-      container.className = 'mb-3';
-      container.appendChild(audioEl);
-      
-      outputArea.insertBefore(container, outputArea.firstChild);
-    }
-
-    function addToHistory(data) {
-      const historyArea = document.getElementById('historyArea');
-      const item = document.createElement('div');
-      item.className = 'history-item';
-      item.innerHTML = `
+  });
+  selectedVoice = voice;
+}
+function generateSpeech() {
+  if (!selectedVoice) {
+    showStatus('Please select a voice preset', 'error');
+    return;
+  }
+  const text = document.getElementById('inputText').value;
+  if (!text) {
+    showStatus('Please enter some text', 'error');
+    return;
+  }
+  const settings = {
+    text,
+    voice: selectedVoice,
+    samplingSteps: parseInt(document.getElementById('samplingSteps').value),
+    temperature: parseFloat(document.getElementById('temperature').value),
+    lengthPenalty: parseFloat(document.getElementById('lengthPenalty').value)
+  };
+  ws.send(JSON.stringify({
+    type: 'generate',
+    settings
+  }));
+  showStatus('Generating speech...', 'warning');
+}
+function handleServerMessage(data) {
+  switch (data.type) {
+    case 'progress':
+      showStatus(`Generation progress: ${data.progress}%`, 'warning');
+      break;
+    case 'complete':
+      addAudioOutput(data.audioUrl);
+      addToHistory(data);
+      showStatus('Generation complete!', 'success');
+      break;
+    case 'error':
+      showStatus('Error: ' + data.message, 'error');
+      break;
+  }
+}
+function addAudioOutput(audioUrl) {
+  const outputArea = document.getElementById('outputArea');
+  const audioEl = document.createElement('audio');
+  audioEl.controls = true;
+  audioEl.src = audioUrl;
+  const container = document.createElement('div');
+  container.className = 'mb-3';
+  container.appendChild(audioEl);
+  outputArea.insertBefore(container, outputArea.firstChild);
+}
+function addToHistory(data) {
+  const historyArea = document.getElementById('historyArea');
+  const item = document.createElement('div');
+  item.className = 'history-item';
+  item.innerHTML = `
         <strong>Voice:</strong> ${data.settings.voice}<br>
         <strong>Text:</strong> ${data.settings.text}<br>
         <strong>Generated:</strong> ${new Date().toLocaleString()}
       `;
-      historyArea.insertBefore(item, historyArea.firstChild);
-    }
-
-    function showStatus(message, type) {
-      const outputArea = document.getElementById('outputArea');
-      const status = document.createElement('div');
-      status.className = `status ${type}`;
-      status.textContent = message;
-      outputArea.insertBefore(status, outputArea.firstChild);
-      
-      setTimeout(() => status.remove(), 5000);
-    }
-
-    async function downloadProject() {
-      const zip = new JSZip();
-      
-      // Server code with proper escaping
-      const serverCode = `const express = require('express');
+  historyArea.insertBefore(item, historyArea.firstChild);
+}
+function showStatus(message, type) {
+  const outputArea = document.getElementById('outputArea');
+  const status = document.createElement('div');
+  status.className = `status ${type}`;
+  status.textContent = message;
+  outputArea.insertBefore(status, outputArea.firstChild);
+  setTimeout(() => status.remove(), 5000);
+}
+async function downloadProject() {
+  const zip = new JSZip();
+  const serverCode = `const express = require('express');
 const WebSocket = require('ws');
 const { exec } = require('child_process');
 const path = require('path');
@@ -320,6 +291,9 @@ const fs = require('fs');
 const app = express();
 const server = require('http').createServer(app);
 const wss = new WebSocket.Server({ server });
+
+// Get path to virtual environment python
+const pythonPath = path.join(__dirname, 'tts_env', 'bin', 'python');
 
 // Create public and output directories
 const publicDir = path.join(__dirname, 'public');
@@ -349,8 +323,8 @@ wss.on('connection', (ws) => {
         const filename = \`tts_\${Date.now()}.wav\`;
         const outputPath = path.join(outputDir, filename);
         
-        // Build Tortoise command with proper escaping
-        const cmd = \`python -m tortoise.api --text "\${text.replace(/"/g, '\\\\"')}" --voice \${voice} --preset fast --output_path "\${outputPath}" --num_steps \${samplingSteps} --temperature \${temperature} --length_penalty \${lengthPenalty}\`;
+        // Build Tortoise command with virtual env python
+        const cmd = \`\${pythonPath} -m tortoise.api --text "\${text.replace(/"/g, '\\\\"')}" --voice \${voice} --preset fast --output_path "\${outputPath}" --num_steps \${samplingSteps} --temperature \${temperature} --length_penalty \${lengthPenalty}\`;
         
         // Execute TTS generation
         exec(cmd, (error, stdout, stderr) => {
@@ -395,37 +369,57 @@ const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log(\`Server running on port \${PORT}\`);
 });`.trim();
-
-      const packageJson = {
-        "name": "tortoise-tts-ui",
-        "version": "1.0.0", 
-        "description": "Web UI for Tortoise TTS testing",
-        "main": "server.js",
-        "scripts": {
-          "start": "node server.js"
-        },
-        "dependencies": {
-          "express": "^4.17.1",
-          "ws": "^8.2.3"
-        }
-      };
-
-      const readme = `# Tortoise TTS Testing Interface
+  const packageJson = {
+    "name": "tortoise-tts-ui",
+    "version": "1.0.0",
+    "description": "Web UI for Tortoise TTS testing",
+    "main": "server.js",
+    "scripts": {
+      "start": "node server.js"
+    },
+    "dependencies": {
+      "express": "^4.17.1",
+      "ws": "^8.2.3"
+    }
+  };
+  const readme = `# Tortoise TTS Testing Interface
 
 A web interface for testing Tortoise TTS locally.
 
 ## Prerequisites
 
-1. Python 3.7+ with Tortoise TTS installed
+1. Python 3.7+ 
 2. Node.js and npm
 
 ## Installation
 
+### MX Linux / Ubuntu / Debian:
+
 1. Extract the zip file
 2. Open terminal in extracted folder
-3. Run \`npm install\`
-4. Run \`npm start\`
-5. Open http://localhost:3000 in browser
+3. Make setup script executable:
+   \`chmod +x setup.sh\`
+4. Run setup script:
+   \`./setup.sh\`
+5. Start the server:
+   \`npm start\`
+6. Open http://localhost:3000 in browser
+
+### Manual Installation:
+
+1. Create Python virtual environment:
+   \`python3 -m venv tts_env\`
+2. Activate environment:
+   \`source tts_env/bin/activate\`
+3. Install requirements:
+   \`pip install numpy==1.23.5\`
+   \`pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu\`
+   \`pip install tortoise-tts\`
+   \`pip install transformers\`
+4. Install node dependencies:
+   \`npm install\`
+5. Start server:
+   \`npm start\`
 
 ## Features
 
@@ -433,67 +427,68 @@ A web interface for testing Tortoise TTS locally.
 - Adjustable generation parameters  
 - Real-time progress updates
 - Audio playback
-- Generation history
+- Generation history`;
+  const setupScript = `#!/bin/bash
 
-## Requirements
+# Create virtual environment
+python3 -m venv tts_env
+source tts_env/bin/activate
 
-Make sure Tortoise TTS is installed in your Python environment:
-\`\`\`
+# Install required packages
+pip install --upgrade pip
+pip install numpy==1.23.5
+pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
 pip install tortoise-tts
-\`\`\``;
+pip install transformers
 
-      try {
-        // Add files to zip
-        zip.file("server.js", serverCode);
-        zip.file("package.json", JSON.stringify(packageJson, null, 2));
-        zip.file("README.md", readme);
-        
-        // Create public folder and add index.html
-        const publicFolder = zip.folder("public");
-        publicFolder.file("index.html", document.documentElement.outerHTML);
-        publicFolder.folder("output"); // Create empty output folder
+# Test TTS installation
+python -c "import tortoise.api"
 
-        const content = await zip.generateAsync({
-          type: 'blob',
-          compression: 'DEFLATE',
-          compressionOptions: {
-            level: 9
-          }
-        });
+# Install node dependencies
+npm install
 
-        const downloadUrl = window.URL.createObjectURL(content);
-        const newTab = window.open(downloadUrl, '_blank');
-        if (newTab) {
-          newTab.onload = () => {
-            newTab.document.title = 'Downloading tortoise-tts-ui.zip...';
-          };
-        }
-
-        // Create temporary link element
-        const tempLink = document.createElement('a');
-        tempLink.href = downloadUrl;
-        tempLink.download = 'tortoise-tts-ui.zip';
-        document.body.appendChild(tempLink);
-        tempLink.click();
-
-        // Cleanup
-        setTimeout(() => {
-          document.body.removeChild(tempLink);
-          window.URL.revokeObjectURL(downloadUrl);
-        }, 100);
-
-      } catch (error) {
-        console.error("Failed to generate download:", error);
-        showStatus("Failed to generate download. Please try again.", "error");
+# Print success message
+echo "Setup complete! Run 'npm start' to launch the server"`;
+  try {
+    zip.file("server.js", serverCode);
+    zip.file("package.json", JSON.stringify(packageJson, null, 2));
+    zip.file("README.md", readme);
+    zip.file("setup.sh", setupScript);
+    const publicFolder = zip.folder("public");
+    publicFolder.file("index.html", document.documentElement.outerHTML);
+    publicFolder.folder("output");
+    const content = await zip.generateAsync({
+      type: 'blob',
+      compression: 'DEFLATE',
+      compressionOptions: {
+        level: 9
       }
+    });
+    const downloadUrl = window.URL.createObjectURL(content);
+    const newTab = window.open(downloadUrl, '_blank');
+    if (newTab) {
+      newTab.onload = () => {
+        newTab.document.title = 'Downloading tortoise-tts-ui.zip...';
+      };
     }
-
-    // Initialize everything when page loads
-    window.onload = () => {
-      initUI();
-      initWebSocket();
-    };
-  </script>
+    const tempLink = document.createElement('a');
+    tempLink.href = downloadUrl;
+    tempLink.download = 'tortoise-tts-ui.zip';
+    document.body.appendChild(tempLink);
+    tempLink.click();
+    setTimeout(() => {
+      document.body.removeChild(tempLink);
+      window.URL.revokeObjectURL(downloadUrl);
+    }, 100);
+  } catch (error) {
+    console.error("Failed to generate download:", error);
+    showStatus("Failed to generate download. Please try again.", "error");
+  }
+}
+window.onload = () => {
+  initUI();
+  initWebSocket();
+};</script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
 </body>
 </html>
