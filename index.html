@@ -309,8 +309,7 @@
 
     async function downloadProject() {
       const zip = new JSZip();
-      
-      // Server code with proper escaping
+
       const serverCode = `const express = require('express');
 const WebSocket = require('ws');
 const { exec } = require('child_process');
@@ -394,11 +393,11 @@ wss.on('connection', (ws) => {
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log(\`Server running on port \${PORT}\`);
-});`.trim();
+});`;
 
       const packageJson = {
         "name": "tortoise-tts-ui",
-        "version": "1.0.0", 
+        "version": "1.0.0",
         "description": "Web UI for Tortoise TTS testing",
         "main": "server.js",
         "scripts": {
@@ -440,7 +439,7 @@ A web interface for testing Tortoise TTS locally.
 Make sure Tortoise TTS is installed in your Python environment:
 \`\`\`
 pip install tortoise-tts
-\`\`\``.trim();
+\`\`\``;
 
       try {
         // Add files to zip
@@ -448,28 +447,40 @@ pip install tortoise-tts
         zip.file("package.json", JSON.stringify(packageJson, null, 2));
         zip.file("README.md", readme);
         
-        // Create public folder
+        // Create public folder and add index.html
         const publicFolder = zip.folder("public");
         publicFolder.file("index.html", document.documentElement.outerHTML);
         publicFolder.folder("output"); // Create empty output folder
 
         const content = await zip.generateAsync({
-          type: 'blob',
-          compression: 'DEFLATE',
+          type: "blob",
+          compression: "DEFLATE",
           compressionOptions: {
             level: 9
           }
         });
 
-        // Trigger download
-        const url = window.URL.createObjectURL(content);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'tortoise-tts-ui.zip';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(url);
+        // Create download in new tab
+        const downloadUrl = window.URL.createObjectURL(content);
+        const newTab = window.open(downloadUrl, '_blank');
+        if (newTab) {
+          newTab.onload = () => {
+            newTab.document.title = 'Downloading tortoise-tts-ui.zip...';
+          };
+        }
+
+        // Create and trigger download link
+        const tempLink = document.createElement('a');
+        tempLink.href = downloadUrl;
+        tempLink.download = 'tortoise-tts-ui.zip';
+        document.body.appendChild(tempLink);
+        tempLink.click();
+
+        // Cleanup
+        setTimeout(() => {
+          document.body.removeChild(tempLink);
+          window.URL.revokeObjectURL(downloadUrl);
+        }, 100);
 
       } catch (error) {
         console.error("Failed to generate download:", error);
