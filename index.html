@@ -309,7 +309,8 @@
 
     async function downloadProject() {
       const zip = new JSZip();
-
+      
+      // Server code with proper escaping
       const serverCode = `const express = require('express');
 const WebSocket = require('ws');
 const { exec } = require('child_process');
@@ -393,11 +394,11 @@ wss.on('connection', (ws) => {
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log(\`Server running on port \${PORT}\`);
-});`;
+});`.trim();
 
       const packageJson = {
         "name": "tortoise-tts-ui",
-        "version": "1.0.0",
+        "version": "1.0.0", 
         "description": "Web UI for Tortoise TTS testing",
         "main": "server.js",
         "scripts": {
@@ -453,14 +454,13 @@ pip install tortoise-tts
         publicFolder.folder("output"); // Create empty output folder
 
         const content = await zip.generateAsync({
-          type: "blob",
-          compression: "DEFLATE",
+          type: 'blob',
+          compression: 'DEFLATE',
           compressionOptions: {
             level: 9
           }
         });
 
-        // Create download in new tab
         const downloadUrl = window.URL.createObjectURL(content);
         const newTab = window.open(downloadUrl, '_blank');
         if (newTab) {
@@ -469,7 +469,7 @@ pip install tortoise-tts
           };
         }
 
-        // Create and trigger download link
+        // Create temporary link element
         const tempLink = document.createElement('a');
         tempLink.href = downloadUrl;
         tempLink.download = 'tortoise-tts-ui.zip';
