@@ -107,7 +107,7 @@
     <h1>Tortoise TTS Testing Interface</h1>
 
     <div class="download-section">
-      <a href="#" onclick="downloadProject()" class="download-btn">
+      <a href="javascript:void(0)" onclick="downloadProject()" class="download-btn">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-download" viewBox="0 0 16 16">
           <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/>
           <path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"/>
@@ -310,7 +310,7 @@
     async function downloadProject() {
       const zip = new JSZip();
       
-      // Server code
+      // Server code with proper escaping
       const serverCode = `const express = require('express');
 const WebSocket = require('ws');
 const { exec } = require('child_process');
@@ -321,21 +321,26 @@ const app = express();
 const server = require('http').createServer(app);
 const wss = new WebSocket.Server({ server });
 
-// Serve static files
-app.use(express.static('public'));
+// Create public and output directories
+const publicDir = path.join(__dirname, 'public');
+const outputDir = path.join(publicDir, 'output');
 
-// Ensure output directory exists
-const outputDir = path.join(__dirname, 'public', 'output');
+if (!fs.existsSync(publicDir)) {
+  fs.mkdirSync(publicDir, { recursive: true });
+}
 if (!fs.existsSync(outputDir)) {
   fs.mkdirSync(outputDir, { recursive: true });
 }
+
+// Serve static files
+app.use(express.static(publicDir));
 
 wss.on('connection', (ws) => {
   console.log('Client connected');
 
   ws.on('message', async (message) => {
     try {
-      const data = JSON.parse(message);
+      const data = JSON.parse(message.toString());
       
       if (data.type === 'generate') {
         const { text, voice, samplingSteps, temperature, lengthPenalty } = data.settings;
@@ -344,21 +349,14 @@ wss.on('connection', (ws) => {
         const filename = \`tts_\${Date.now()}.wav\`;
         const outputPath = path.join(outputDir, filename);
         
-        // Build Tortoise command
-        const cmd = \`python -m tortoise.api \
-          --text "\${text}" \
-          --voice \${voice} \
-          --preset fast \
-          --output_path \${outputPath} \
-          --num_steps \${samplingSteps} \
-          --temperature \${temperature} \
-          --length_penalty \${lengthPenalty}\`;
+        // Build Tortoise command with proper escaping
+        const cmd = \`python -m tortoise.api --text "\${text.replace(/"/g, '\\\\"')}" --voice \${voice} --preset fast --output_path "\${outputPath}" --num_steps \${samplingSteps} --temperature \${temperature} --length_penalty \${lengthPenalty}\`;
         
         // Execute TTS generation
         exec(cmd, (error, stdout, stderr) => {
           if (error) {
             ws.send(JSON.stringify({
-              type: 'error',
+              type: 'error', 
               message: error.message
             }));
             return;
@@ -371,7 +369,6 @@ wss.on('connection', (ws) => {
           }));
         });
         
-        // Simulate progress updates
         let progress = 0;
         const progressInterval = setInterval(() => {
           progress += 10;
@@ -397,11 +394,11 @@ wss.on('connection', (ws) => {
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log(\`Server running on port \${PORT}\`);
-});`;
+});`.trim();
 
       const packageJson = {
         "name": "tortoise-tts-ui",
-        "version": "1.0.0",
+        "version": "1.0.0", 
         "description": "Web UI for Tortoise TTS testing",
         "main": "server.js",
         "scripts": {
@@ -415,7 +412,7 @@ server.listen(PORT, () => {
 
       const readme = `# Tortoise TTS Testing Interface
 
-A web-based interface for testing and experimenting with Tortoise TTS locally.
+A web interface for testing Tortoise TTS locally.
 
 ## Prerequisites
 
@@ -424,32 +421,38 @@ A web-based interface for testing and experimenting with Tortoise TTS locally.
 
 ## Installation
 
-1. Extract all files from the zip
-2. Run \`npm install\` to install dependencies
-3. Run \`npm start\` to start the server
-4. Open http://localhost:3000 in your browser
+1. Extract the zip file
+2. Open terminal in extracted folder
+3. Run \`npm install\`
+4. Run \`npm start\`
+5. Open http://localhost:3000 in browser
 
 ## Features
 
 - Multiple voice presets
-- Adjustable generation parameters
-- Real-time generation progress
+- Adjustable generation parameters  
+- Real-time progress updates
 - Audio playback
 - Generation history
-- Downloadable outputs
 
-## Note
+## Requirements
 
-Make sure you have Tortoise TTS properly installed and configured in your Python environment before running this interface.`;
+Make sure Tortoise TTS is installed in your Python environment:
+\`\`\`
+pip install tortoise-tts
+\`\`\``.trim();
 
-      // Add files to zip
-      zip.file("server.js", serverCode);
-      zip.file("package.json", JSON.stringify(packageJson, null, 2));
-      zip.file("README.md", readme);
-      zip.file("public/index.html", document.documentElement.outerHTML);
-
-      // Generate zip file
       try {
+        // Add files to zip
+        zip.file("server.js", serverCode);
+        zip.file("package.json", JSON.stringify(packageJson, null, 2));
+        zip.file("README.md", readme);
+        
+        // Create public folder
+        const publicFolder = zip.folder("public");
+        publicFolder.file("index.html", document.documentElement.outerHTML);
+        publicFolder.folder("output"); // Create empty output folder
+
         const content = await zip.generateAsync({
           type: 'blob',
           compression: 'DEFLATE',
@@ -458,7 +461,7 @@ Make sure you have Tortoise TTS properly installed and configured in your Python
           }
         });
 
-        // Create download link
+        // Trigger download
         const url = window.URL.createObjectURL(content);
         const link = document.createElement('a');
         link.href = url;
@@ -467,9 +470,10 @@ Make sure you have Tortoise TTS properly installed and configured in your Python
         link.click();
         document.body.removeChild(link);
         window.URL.revokeObjectURL(url);
+
       } catch (error) {
         console.error("Failed to generate download:", error);
-        alert("Failed to generate download. Please try again.");
+        showStatus("Failed to generate download. Please try again.", "error");
       }
     }
 
