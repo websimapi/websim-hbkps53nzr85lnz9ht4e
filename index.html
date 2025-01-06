@@ -177,6 +177,10 @@ function initWebSocket() {
   ws.onopen = () => {
     console.log('Connected to TTS server');
     showStatus('Connected to TTS server', 'success');
+    // Send test connection to verify python environment 
+    ws.send(JSON.stringify({
+      type: 'test_connection'
+    }));
   };
   ws.onclose = () => {
     console.log('Disconnected from TTS server');
@@ -249,6 +253,12 @@ function handleServerMessage(data) {
     case 'error':
       showStatus('Error: ' + data.message, 'error');
       break;
+    case 'env_error':
+      showStatus('Environment Error: Please run setup.sh again with sudo', 'error');
+      break;
+    case 'connection_success':
+      showStatus('Server environment verified!', 'success');
+      break;
   }
 }
 function addAudioOutput(audioUrl) {
@@ -293,7 +303,7 @@ const server = require('http').createServer(app);
 const wss = new WebSocket.Server({ server });
 
 // Get path to virtual environment python
-const pythonPath = 'source tts_env/bin/activate && python3';
+const pythonPath = path.join(__dirname, 'tts_env/bin/python3');
 
 // Create public and output directories
 const publicDir = path.join(__dirname, 'public');
@@ -316,6 +326,23 @@ wss.on('connection', (ws) => {
     try {
       const data = JSON.parse(message.toString());
       
+      if (data.type === 'test_connection') {
+        // Test python environment
+        exec(\`\${pythonPath} -c "import torch; import tortoise.api"\`, (error, stdout, stderr) => {
+          if (error) {
+            ws.send(JSON.stringify({
+              type: 'env_error',
+              message: error.message
+            }));
+            return;
+          }
+          ws.send(JSON.stringify({
+            type: 'connection_success'
+          }));
+        });
+        return;
+      }
+      
       if (data.type === 'generate') {
         const { text, voice, samplingSteps, temperature, lengthPenalty } = data.settings;
         
@@ -323,7 +350,7 @@ wss.on('connection', (ws) => {
         const filename = \`tts_\${Date.now()}.wav\`;
         const outputPath = path.join(outputDir, filename);
         
-        // Build Tortoise command with virtual env python
+        // Build Tortoise command
         const cmd = \`\${pythonPath} -m tortoise.api --text "\${text.replace(/"/g, '\\\\"')}" --voice \${voice} --preset fast --output_path "\${outputPath}" --num_steps \${samplingSteps} --temperature \${temperature} --length_penalty \${lengthPenalty}\`;
         
         // Execute TTS generation
@@ -431,11 +458,13 @@ If you encounter any errors:
 - Generation history`;
   const setupScript = `#!/bin/bash
 
-# Update system and install dependencies
+# Update system and install dependencies  
 sudo apt-get update
 sudo apt-get install -y python3-pip python3-venv nodejs npm build-essential python3-dev
+sudo apt-get install -y python3-ctypes  # Add this for _ctypes
+sudo apt-get install -y libpython3-dev  # Required for some pip packages
 
-# Create project directory structure  
+# Create project directory structure
 mkdir -p public/output
 
 # Create and activate virtual environment
