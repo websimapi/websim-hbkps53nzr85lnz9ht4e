@@ -292,11 +292,8 @@ const app = express();
 const server = require('http').createServer(app);
 const wss = new WebSocket.Server({ server });
 
-// Get path to virtual environment python and activate it
-const pythonPath = path.join(__dirname, 'tts_env', 'Scripts', 'python.exe');
-const activatePath = process.platform === 'win32' 
-  ? path.join(__dirname, 'tts_env', 'Scripts', 'activate.bat')
-  : path.join(__dirname, 'tts_env', 'bin', 'activate');
+// Get path to virtual environment python
+const pythonPath = 'source tts_env/bin/activate && python3';
 
 // Create public and output directories
 const publicDir = path.join(__dirname, 'public');
@@ -323,11 +320,11 @@ wss.on('connection', (ws) => {
         const { text, voice, samplingSteps, temperature, lengthPenalty } = data.settings;
         
         // Generate unique filename
-        const filename = `tts_${Date.now()}.wav`;
+        const filename = \`tts_\${Date.now()}.wav\`;
         const outputPath = path.join(outputDir, filename);
         
         // Build Tortoise command with virtual env python
-        const cmd = `${pythonPath} -m tortoise.api --text "${text.replace(/"/g, '\\\\"')}" --voice ${voice} --preset fast --output_path "${outputPath}" --num_steps ${samplingSteps} --temperature ${temperature} --length_penalty ${lengthPenalty}`;
+        const cmd = \`\${pythonPath} -m tortoise.api --text "\${text.replace(/"/g, '\\\\"')}" --voice \${voice} --preset fast --output_path "\${outputPath}" --num_steps \${samplingSteps} --temperature \${temperature} --length_penalty \${lengthPenalty}\`;
         
         // Execute TTS generation
         exec(cmd, (error, stdout, stderr) => {
@@ -341,7 +338,7 @@ wss.on('connection', (ws) => {
           
           ws.send(JSON.stringify({
             type: 'complete',
-            audioUrl: `/output/${filename}`,
+            audioUrl: \`/output/\${filename}\`,
             settings: data.settings
           }));
         });
@@ -370,19 +367,20 @@ wss.on('connection', (ws) => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log(\`Server running on port \${PORT}\`);
 });`.trim();
   const packageJson = {
     "name": "tortoise-tts-ui",
-    "version": "1.0.0",
+    "version": "1.0.0", 
     "description": "Web UI for Tortoise TTS testing",
     "main": "server.js",
     "scripts": {
-      "start": "node server.js"
+      "start": "node server.js",
+      "setup": "chmod +x setup.sh && ./setup.sh"
     },
     "dependencies": {
-      "express": "^4.17.1",
-      "ws": "^8.2.3"
+      "express": "^4.18.2",
+      "ws": "^8.13.0"
     }
   };
   const readme = `# Tortoise TTS Testing Interface
@@ -391,55 +389,38 @@ A web interface for testing Tortoise TTS locally.
 
 ## Prerequisites
 
-1. Python 3.7+ with pip
-2. Node.js and npm
-3. Git (for installing dependencies)
+1. MX Linux / Ubuntu / Debian
+2. sudo privileges
 
-## Installation
-
-### Linux (Ubuntu/Debian/MX Linux):
+## Quick Installation
 
 1. Extract the zip file
 2. Open terminal in extracted folder
-3. Make setup script executable:
-   \`chmod +x setup.sh\`
-4. Run setup script:
-   \`./setup.sh\`
+3. Run setup script:
+   \`chmod +x setup.sh && ./setup.sh\`
+4. Activate the environment:
+   \`source tts_env/bin/activate\`   
 5. Start the server:
    \`npm start\`
 6. Open http://localhost:3000 in browser
 
-### Manual Installation:
-
-1. Create Python virtual environment:
-   \`python3 -m venv tts_env\`
-2. Activate environment:
-   \`source tts_env/bin/activate\`
-3. Install PyTorch CPU:
-   \`pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu\`
-4. Install dependencies:
-   \`pip install numpy==1.23.5\`
-   \`pip install transformers\`
-   \`pip install einops inflect progressbar unidecode\`
-   \`pip install rotary_embedding_torch\`
-5. Install Tortoise TTS:
-   \`pip install tortoise-tts\`
-6. Verify installation:
-   \`python3 -c "import tortoise.api"\`
-7. Install node dependencies:
-   \`npm install\`
-8. Start server:
-   \`npm start\`
-
 ## Troubleshooting
 
-If you get a "module not found" error:
-1. Make sure you activated the virtual environment
-2. Try reinstalling Tortoise TTS:
-   \`pip uninstall tortoise-tts\`
+If you encounter any errors:
+
+1. Make sure all prerequisites are installed:
+   \`sudo apt-get update && sudo apt-get install -y python3-pip python3-venv nodejs npm build-essential python3-dev\`
+
+2. Try removing and recreating the virtual environment:
+   \`rm -rf tts_env\`
+   \`python3 -m venv tts_env\`
+   \`source tts_env/bin/activate\`
+
+3. Reinstall packages manually:
+   \`pip install numpy==1.23.5\`
+   \`pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu\`
+   \`pip install transformers\`
    \`pip install tortoise-tts\`
-3. Check if all dependencies are installed:
-   \`pip freeze\`
 
 ## Features
 
@@ -450,38 +431,44 @@ If you get a "module not found" error:
 - Generation history`;
   const setupScript = `#!/bin/bash
 
-# Create virtual environment
-python3 -m venv tts_env
+# Update system and install dependencies
+sudo apt-get update
+sudo apt-get install -y python3-pip python3-venv nodejs npm build-essential python3-dev
 
-# Activate virtual environment 
+# Create project directory structure  
+mkdir -p public/output
+
+# Create and activate virtual environment
+python3 -m venv tts_env
 source tts_env/bin/activate
 
-# Update pip and install wheel
-pip install --upgrade pip
-pip install wheel
-
-# Install PyTorch CPU
-pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-
-# Install other dependencies
+# Install required python packages
+pip install --upgrade pip setuptools wheel
 pip install numpy==1.23.5
-pip install transformers
-pip install einops
-pip install inflect
-pip install progressbar
-pip install unidecode
-pip install rotary_embedding_torch
+pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+pip install --no-cache-dir transformers
+pip install --no-cache-dir tortoise-tts
 
-# Install Tortoise TTS
-pip install tortoise-tts
+# Verify installations
+python3 -c "import torch; print('PyTorch version:', torch.__version__)"
+python3 -c "import tortoise.api; print('Tortoise-TTS installed successfully')"
 
-# Verify installation
-python3 -c "import tortoise.api" || exit 1
+# Install node dependencies
+npm install express ws
 
-# Install Node dependencies
-npm install
+# Set executable permissions
+chmod +x server.js
 
-echo "Setup complete! Run 'npm start' to launch the server"`;
+# Create data directories if they don't exist
+mkdir -p ~/.cache/torch/hub/checkpoints
+mkdir -p ~/.cache/huggingface
+
+echo "==================================="
+echo "Setup complete! To start the server:"
+echo "1. source tts_env/bin/activate"
+echo "2. npm start" 
+echo "3. Open http://localhost:3000"
+echo "==================================="`;
   try {
     zip.file("server.js", serverCode);
     zip.file("package.json", JSON.stringify(packageJson, null, 2));
